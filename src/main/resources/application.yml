@@ -1,0 +1,25 @@
+spring:
+  application:
+    name: note-taking-app
+  datasource:
+    # Defaults match docker-compose.yml; override with environment variables elsewhere.
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/notes}
+    username: ${DB_USERNAME:notes}
+    password: ${DB_PASSWORD:notes}
+  jpa:
+    open-in-view: false
+    hibernate:
+      # Flyway owns the schema; Hibernate only checks that entities match it.
+      ddl-auto: validate
+  flyway:
+    enabled: true
+
+notes:
+  # Maximum size of a note's content, in UTF-8 bytes (5 MB).
+  max-content-bytes: 5242880
+  # Maximum size of any HTTP request body, in bytes (6 MB). Rejected early with 413.
+  max-request-bytes: 6291456
+  jwt:
+    # Must be provided via the JWT_SECRET environment variable; never commit a real value.
+    secret: ${JWT_SECRET}
+    expiry: 1h
