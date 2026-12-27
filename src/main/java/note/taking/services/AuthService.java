@@ -8,7 +8,7 @@ import note.taking.models.dto.LoginRequest;
 import note.taking.models.dto.RegisterRequest;
 import note.taking.models.dto.TokenResponse;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.security.authentication.BadCredentialsException;
+import note.taking.error.LoginFailedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -17,8 +17,6 @@ import java.util.Optional;
 @Service
 @RequiredArgsConstructor
 public class AuthService {
-
-    static final String BAD_CREDENTIALS_MESSAGE = "Wrong username or password";
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -40,10 +38,10 @@ public class AuthService {
         Optional<User> user = userRepository.findByUsername(request.username());
 
         if (user.isEmpty()) {
-            throw new BadCredentialsException(BAD_CREDENTIALS_MESSAGE);
+            throw new LoginFailedException(request.username());
         }
         if (!passwordEncoder.matches(request.password(), user.get().getPasswordHash())) {
-            throw new BadCredentialsException(BAD_CREDENTIALS_MESSAGE);
+            throw new LoginFailedException(request.username());
         }
         return tokenService.issue(user.get().getUsername());
     }

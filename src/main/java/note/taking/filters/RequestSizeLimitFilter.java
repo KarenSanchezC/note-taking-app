@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.util.Locale;
+import note.taking.error.LogFormat;
 
 @Slf4j
 @Component
@@ -36,7 +36,8 @@ public class RequestSizeLimitFilter extends OncePerRequestFilter {
 
         long declaredLength = request.getContentLengthLong();
         if (declaredLength > maxRequestBytes) {
-            reject(request, response, "body is " + formatMegabytes(declaredLength));
+            String[] size = LogFormat.sizeVersusLimit(declaredLength, maxRequestBytes);
+            reject(request, response, "body is " + size[0] + ", bigger than the " + size[1] + " request limit");
             return;
         }
 
@@ -45,7 +46,8 @@ public class RequestSizeLimitFilter extends OncePerRequestFilter {
         } catch (IOException | ServletException | RuntimeException e) {
             if (causedByLimit(e) && !response.isCommitted()) {
                 response.reset();
-                reject(request, response, "body grew past the limit while being read");
+                reject(request, response, "body grew past the "
+                        + LogFormat.megabytes(maxRequestBytes) + " request limit while being read");
                 return;
             }
             throw e;
@@ -53,14 +55,14 @@ public class RequestSizeLimitFilter extends OncePerRequestFilter {
     }
 
     private void reject(HttpServletRequest request, HttpServletResponse response, String reason) throws IOException {
-        log.warn("Request to {} {} was rejected: {}, bigger than the {} request limit",
-                request.getMethod(), request.getRequestURI(), reason, formatMegabytes(maxRequestBytes));
+        log.warn("Request to {} {} was rejected: {}", request.getMethod(), request.getRequestURI(), reason);
 
         response.setStatus(HttpStatus.CONTENT_TOO_LARGE.value());
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+        response.setCharacterEncoding("UTF-8");
         response.getWriter().write("""
-                {"status":413,"title":"Content Too Large","detail":"Request body is larger than the %s limit"}"""
-                .formatted(formatMegabytes(maxRequestBytes)));
+                {"detail":"Request body is larger than the %s limit","status":413,"title":"Content Too Large"}"""
+                .formatted(LogFormat.megabytes(maxRequestBytes)));
     }
 
     private static boolean causedByLimit(Throwable e) {
@@ -70,11 +72,6 @@ public class RequestSizeLimitFilter extends OncePerRequestFilter {
             }
         }
         return false;
-    }
-
-    static String formatMegabytes(long bytes) {
-        double mb = bytes / (1024.0 * 1024.0);
-        return (mb == Math.floor(mb) ? String.format(Locale.ROOT, "%.0f", mb) : String.format(Locale.ROOT, "%.1f", mb)) + " MB";
     }
 
     /** Thrown when a request body without a Content-Length grows past the limit. */

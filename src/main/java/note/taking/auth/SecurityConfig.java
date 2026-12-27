@@ -1,6 +1,9 @@
 package note.taking.auth;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
+import note.taking.error.LoggingAuthenticationEntryPoint;
+import org.springframework.security.web.AuthenticationEntryPoint;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -26,7 +29,8 @@ import java.time.Clock;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper objectMapper) throws Exception {
+        AuthenticationEntryPoint entryPoint = new LoggingAuthenticationEntryPoint(objectMapper);
         http
                 // Stateless token API: no sessions, no cookies, so CSRF protection isn't needed.
                 .csrf(AbstractHttpConfigurer::disable)
@@ -36,7 +40,11 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**", "/error").permitAll()
                         .anyRequest().authenticated())
-                .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()));
+                // Both paths to a 401 (no token / bad or expired token) are logged by the same entry point.
+                .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(entryPoint))
+                .oauth2ResourceServer(oauth2 -> oauth2
+                        .jwt(Customizer.withDefaults())
+                        .authenticationEntryPoint(entryPoint));
         return http.build();
     }
 

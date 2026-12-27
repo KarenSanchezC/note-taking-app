@@ -17,7 +17,7 @@ spring:
 notes:
   # Maximum size of a note's content, in UTF-8 bytes (5 MB).
   max-content-bytes: 5242880
-  # Maximum size of any HTTP request body, in bytes (6 MB). Rejected early with 413.
+  # Maximum size of any HTTP request body, in bytes (6 MB).
   max-request-bytes: 6291456
   jwt:
     # Must be provided via the JWT_SECRET environment variable; never commit a real value.
